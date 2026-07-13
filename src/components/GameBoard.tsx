@@ -19,6 +19,7 @@ import type {
 } from "@/types/game";
 
 const RESULTS_STORAGE_KEY = "quiz_last_result";
+const SECONDS_PER_QUESTION = 8;
 
 type GameBoardProps = {
   mode: GameMode;
@@ -44,7 +45,7 @@ export function GameBoard({ mode, playerName, questions, startedAt }: GameBoardP
   const [locked, setLocked] = useState(false);
   const finishingRef = useRef(false);
 
-  const { resetTimer, getElapsedMs, timerKey, seconds } = useQuestionTimer(10);
+  const { resetTimer, getElapsedMs, timerKey, seconds } = useQuestionTimer(SECONDS_PER_QUESTION);
   const currentQuestion = questions[index];
 
   const shuffledOptions = useMemo(
@@ -96,6 +97,19 @@ export function GameBoard({ mode, playerName, questions, startedAt }: GameBoardP
 
       setLocked(true);
       const isCorrect = !timedOut && userAnswer === currentQuestion.correctAnswer;
+      try {
+        if (timedOut) {
+          window.dispatchEvent(new CustomEvent("quiz:sfx", { detail: { type: "timeout" } }));
+        } else {
+          window.dispatchEvent(
+            new CustomEvent("quiz:sfx", {
+              detail: { type: isCorrect ? "correct" : "wrong" },
+            }),
+          );
+        }
+      } catch {
+        // no-op (older browsers / locked down environments)
+      }
       const record: AnswerRecord = {
         questionId: currentQuestion.id,
         questionText: getQuestionText(currentQuestion, mode),
@@ -154,7 +168,7 @@ export function GameBoard({ mode, playerName, questions, startedAt }: GameBoardP
 
   return (
     <PageShell title={getGameModeLabel(mode)} subtitle={`Question ${index + 1} of ${questions.length}`}>
-      <div className="mx-auto max-w-2xl space-y-6 rounded-3xl border border-white/10 bg-white/5 p-6 shadow-2xl backdrop-blur">
+      <div className="mx-auto max-w-2xl space-y-6 rounded-3xl border border-white/10 bg-white/5 p-6 shadow-2xl backdrop-blur motion-safe:animate-fade-in">
         <TimerBar
           seconds={seconds}
           resetKey={`${timerKey}-${currentQuestion.id}`}
@@ -162,14 +176,14 @@ export function GameBoard({ mode, playerName, questions, startedAt }: GameBoardP
           paused={locked}
         />
 
-        <div className="rounded-2xl bg-slate-900/60 p-6 text-center">
+        <div className="rounded-2xl bg-slate-900/60 p-6 text-center motion-safe:animate-pop-in">
           <p className="text-lg font-semibold text-white">
             {getQuestionText(currentQuestion, mode)}
           </p>
 
           {flagQuestion && (
             <div className="mt-5 flex justify-center">
-              <div className="overflow-hidden rounded-xl border border-white/10 shadow-lg">
+              <div className="overflow-hidden rounded-xl border border-white/10 shadow-lg motion-safe:animate-float-soft">
                 <Image
                   src={`https://flagcdn.com/w320/${flagQuestion.flagCode}.png`}
                   alt="Country flag"
@@ -195,7 +209,7 @@ export function GameBoard({ mode, playerName, questions, startedAt }: GameBoardP
                 type="button"
                 disabled={locked}
                 onClick={() => handleSelect(option)}
-                className={`rounded-xl border px-4 py-4 text-left font-semibold transition ${
+                className={`rounded-xl border px-4 py-4 text-left font-semibold transition motion-safe:hover:-translate-y-0.5 active:translate-y-0 ${
                   showCorrect
                     ? "border-emerald-400 bg-emerald-500/20 text-emerald-100"
                     : showWrong
@@ -213,7 +227,7 @@ export function GameBoard({ mode, playerName, questions, startedAt }: GameBoardP
 
         <div className="flex items-center justify-between text-sm text-slate-400">
           <span>Player: {playerName}</span>
-          <span>10 seconds per question</span>
+          <span>{SECONDS_PER_QUESTION} seconds per question</span>
         </div>
       </div>
     </PageShell>
